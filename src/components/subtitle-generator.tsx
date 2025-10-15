@@ -22,10 +22,12 @@ import {
   Languages,
   Film,
   XCircle,
+  UploadCloud,
 } from 'lucide-react';
 import { transcribeVideoAudio } from '@/ai/flows/transcribe-video-audio';
 import { translateTranscriptionToSinhala } from '@/ai/flows/translate-transcription-to-sinhala';
 import { generateSrt } from '@/lib/srt';
+import { cn } from '@/lib/utils';
 
 type ProgressState = {
   message: string;
@@ -37,6 +39,7 @@ export function SubtitleGenerator() {
   const [videoDuration, setVideoDuration] = useState<number | null>(null);
   const [translate, setTranslate] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const [progress, setProgress] = useState<ProgressState>({
     message: '',
     percentage: 0,
@@ -61,8 +64,7 @@ export function SubtitleGenerator() {
     );
   }, [translate]);
 
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+  const handleFile = (file: File | undefined) => {
     if (file) {
       if (!file.type.startsWith('video/')) {
         toast({
@@ -93,6 +95,26 @@ export function SubtitleGenerator() {
       };
       video.src = URL.createObjectURL(file);
     }
+  };
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    handleFile(event.target.files?.[0]);
+  };
+
+  const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setIsDragging(true);
+  };
+
+  const handleDragLeave = (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setIsDragging(false);
+  };
+
+  const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setIsDragging(false);
+    handleFile(event.dataTransfer.files?.[0]);
   };
 
   const resetState = () => {
@@ -199,10 +221,28 @@ export function SubtitleGenerator() {
           Choose a video, and we'll generate subtitles for you using AI.
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-6">
-        <div className="space-y-2">
+      <CardContent
+        className="space-y-6"
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+      >
+        <div
+          className={cn(
+            'relative space-y-2 border-2 border-dashed rounded-lg p-8 text-center transition-colors duration-300',
+            isDragging
+              ? 'border-primary bg-accent'
+              : 'border-border/50',
+            selectedFile ? 'border-solid' : ''
+          )}
+        >
+          {isDragging && (
+             <div className="absolute inset-0 bg-primary/20 flex items-center justify-center">
+              <UploadCloud className="w-16 h-16 text-primary animate-bounce" />
+            </div>
+          )}
           <Label htmlFor="video-file">1. Choose Video File</Label>
-          <div className="flex flex-wrap gap-2 items-center">
+          <div className="flex flex-col gap-2 items-center">
             <Input
               id="video-file"
               type="file"
@@ -211,16 +251,10 @@ export function SubtitleGenerator() {
               ref={fileInputRef}
               className="hidden"
             />
-            <Button
-              variant="outline"
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <FileVideo className="mr-2 h-4 w-4" />
-              Select Video
-            </Button>
-            {selectedFile && (
-              <div className="flex items-center gap-2 text-sm text-muted-foreground bg-accent py-1 px-2 rounded-md">
-                <span className="truncate max-w-xs">{selectedFile.name}</span>
+            {selectedFile ? (
+               <div className="flex items-center gap-2 text-sm text-muted-foreground bg-accent py-1 px-3 rounded-lg">
+                <FileVideo className="h-5 w-5 text-primary"/>
+                <span className="truncate max-w-xs font-medium">{selectedFile.name}</span>
                 <Button
                   variant="ghost"
                   size="icon"
@@ -230,7 +264,16 @@ export function SubtitleGenerator() {
                   <XCircle className="h-4 w-4" />
                 </Button>
               </div>
+            ) : (
+              <p className="text-muted-foreground">Drag & drop a video file here, or click to select</p>
             )}
+             <Button
+              variant="outline"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <FileVideo className="mr-2 h-4 w-4" />
+              {selectedFile ? "Select Another Video" : "Select Video"}
+            </Button>
           </div>
         </div>
 
